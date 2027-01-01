@@ -1,93 +1,58 @@
-import { EventEmitter } from '@3xpo/events';
+import { Recoverable } from '@structures/Recoverable';
+import { passesGuards, toGuards } from '@utils/guards';
 import { logger } from '@utils/logger';
 
-import type { CommandGuard, GuardConfig, GuardEvents, GuardResult } from '@typings/guards';
-import type { ChatInputCommandInteraction } from 'discord.js';
+import type { Guard, GuardConfig, GuardHandler, GuardResult } from '@typings/guards';
+import type { CommandInteraction } from 'discord.js';
 
-export class GuardBuilder extends EventEmitter<GuardEvents> {
-  private readonly guards: CommandGuard[] = [];
-  private handler?: (interaction: ChatInputCommandInteraction, next: () => void) => Promise<void> | void;
+/** Builds middleware that decides whether a command may run. */
+export class GuardBuilder<Target = CommandInteraction> extends Recoverable<Target> {
+  private readonly guards: Guard<Target>[];
+  private handler: GuardHandler<Target> | undefined;
 
   /**
-   * Creates a new GuardBuilder instance.
-   * @param config - The guard configuration with optional nested guards.
+   * @param config - Guards that must pass before this one runs.
    */
-  constructor(config: GuardConfig = {}) {
+  constructor(config: GuardConfig<Target> = {}) {
     super();
-    if (config.guards !== undefined) this.guards = config.guards;
+    this.guards = toGuards(config.guards);
   }
 
   /**
-   * Registers the execution handler for this guard.
-   * @param handler - The function to run when the guard is checked.
+   * Registers the guard body.
+   * @param handler - The function that calls next to let the interaction continue.
    */
-  public run = (
-    handler: (interaction: ChatInputCommandInteraction, next: () => void) => Promise<void> | void,
-  ): this => {
+  public run = (handler: GuardHandler<Target>): this => {
     this.handler = handler;
     return this;
   };
 
   /**
-   * Registers a custom error handler for this guard.
-   * @param handler - The function to run when an error occurs during execution.
+   * Checks an interaction. Errors deny it.
+   * @param interaction - The interaction to check.
    */
-  public onError = (
-    handler: (error: Error, interaction: ChatInputCommandInteraction) => Promise<void> | void,
-  ): this => {
-    this.on('error', (error, interaction) =>
-      Promise.resolve(handler(error, interaction)).catch(error =>
-        logger.error(error, 'There was an error inside the guard error handler!'),
-      ),
-    );
-    return this;
-  };
-
-  /**
-   * Executes this guard as a CommandGuard.
-   * @param interaction - The command interaction to check.
-   */
-  public execute = async (interaction: ChatInputCommandInteraction): Promise<GuardResult> => {
+  public execute = async (interaction: Target): Promise<GuardResult> => {
     try {
-      for (const guard of this.guards) {
-        const guardFn = typeof guard === 'function' ? guard : guard.execute.bind(guard);
-        const result = await guardFn(interaction);
-        if (result.success === false) return result;
-      }
-
-      if (this.handler === undefined) return { 'success': true };
-
-      const state = { 'shouldContinue': false };
-      const next = (): void => {
-        state.shouldContinue = true;
-      };
-
-      await this.handler(interaction, next);
-
-      if (state.shouldContinue === true) return { 'success': true };
-
-      return { 'success': false };
-    } catch (error) {
-      const normalizedError = error instanceof Error ? error : new Error(String(error));
-
-      if (this.listenerCount('error') > 0) {
-        this.emit('error', normalizedError, interaction);
-        return { 'success': false };
-      }
-
-      logger.error(normalizedError, 'Error executing guard');
+      return { 'success': await this.check(interaction) };
+    } catch (cause) {
+      await this.recover(cause, interaction, error => logger.error(error, 'Error executing guard'));
       return { 'success': false };
     }
   };
 
-  /**
-   * Make GuardBuilder callable as a CommandGuard function.
-   */
-  public call = (interaction: ChatInputCommandInteraction): Promise<GuardResult> => {
-    return this.execute(interaction);
-  };
+  private check = async (interaction: Target): Promise<boolean> => {
+    const isAllowed = await passesGuards(this.guards, interaction);
 
-  public [Symbol.for('nodejs.util.inspect.custom')](): string {
-    return `GuardBuilder { guards: ${this.guards.length} }`;
-  }
+    if (isAllowed === false || this.handler === undefined) {
+      return isAllowed;
+    }
+
+    let hasContinued = false;
+
+    await this.handler(interaction, () => {
+      hasContinued = true;
+    });
+
+    return hasContinued;
+  };
 }

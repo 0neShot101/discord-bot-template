@@ -1,72 +1,69 @@
 import { GuardBuilder } from '@structures/Guard';
-import { MessageFlags } from 'discord.js';
+import { replyPrivately } from '@utils/replies';
 
-type CooldownScope = 'user' | 'guild' | 'channel' | 'global';
+import type { CooldownScope } from '@typings/guards';
+import type { CommandInteraction } from 'discord.js';
 
-const cooldowns = new Map<string, number>();
+const expirations = new Map<string, number>();
+
+const getOwner = (interaction: CommandInteraction, scope: CooldownScope): string => {
+  switch (scope) {
+    case 'user':
+      return interaction.user.id;
+    case 'guild':
+      return interaction.guildId ?? `dm-${interaction.user.id}`;
+    case 'channel':
+      return interaction.channelId;
+    case 'global':
+      return '';
+  }
+};
 
 /**
- * Creates a cooldown guard with configurable scope.
+ * Creates a cooldown guard.
  * @param seconds - Cooldown duration in seconds.
- * @param scope - The scope of the cooldown ('user' | 'guild' | 'channel' | 'global').
+ * @param scope - What the cooldown is shared across.
  */
 export const cooldown = (seconds: number, scope: CooldownScope = 'user') =>
   new GuardBuilder().run(async (interaction, next) => {
-    const commandName = interaction.commandName;
-    let key: string;
-
-    switch (scope) {
-      case 'user':
-        key = `${interaction.user.id}-${commandName}`;
-        break;
-      case 'guild':
-        if (interaction.guildId === null) key = `dm-${interaction.user.id}-${commandName}`;
-        else key = `guild-${interaction.guildId}-${commandName}`;
-
-        break;
-      case 'channel':
-        key = `channel-${interaction.channelId}-${commandName}`;
-        break;
-      case 'global':
-        key = `global-${commandName}`;
-        break;
-    }
-
+    const key = `${scope}-${getOwner(interaction, scope)}-${interaction.commandName}`;
     const now = Date.now();
-    const cooldownEnd = cooldowns.get(key);
+    const expiresAt = expirations.get(key) ?? 0;
 
-    if (cooldownEnd !== undefined && now < cooldownEnd) {
-      const timeLeft = Math.ceil((cooldownEnd - now) / 1000);
-      await interaction.reply({
-        'content': `Please wait ${timeLeft}s before using this command again.`,
-        'flags': MessageFlags.Ephemeral,
-      });
+    if (now < expiresAt) {
+      const secondsLeft = Math.ceil((expiresAt - now) / 1000);
+      await replyPrivately(interaction, `Please wait ${secondsLeft}s before using this command again.`);
       return;
     }
 
-    cooldowns.set(key, now + seconds * 1000);
+    const durationMs = seconds * 1000;
 
-    setTimeout(() => cooldowns.delete(key), seconds * 1000);
+    expirations.set(key, now + durationMs);
+    setTimeout(() => expirations.delete(key), durationMs);
 
     next();
   });
 
 /**
- * Per-user cooldown (default behavior).
+ * Creates a cooldown for each user.
+ * @param seconds - Cooldown duration in seconds.
  */
 export const userCooldown = (seconds: number) => cooldown(seconds, 'user');
 
 /**
- * Per-guild cooldown (shared across all users in a guild).
+ * Creates a cooldown shared by everyone in a server.
+ * @param seconds - Cooldown duration in seconds.
  */
 export const guildCooldown = (seconds: number) => cooldown(seconds, 'guild');
 
 /**
- * Per-channel cooldown (shared across all users in a channel).
+ * Creates a cooldown shared by everyone in a channel.
+ * @param seconds - Cooldown duration in seconds.
  */
 export const channelCooldown = (seconds: number) => cooldown(seconds, 'channel');
 
 /**
- * Global cooldown (shared across all users everywhere).
+ * Creates a cooldown shared by everyone everywhere.
+ * @param seconds - Cooldown duration in seconds.
  */
 export const globalCooldown = (seconds: number) => cooldown(seconds, 'global');

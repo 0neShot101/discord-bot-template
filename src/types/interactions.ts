@@ -1,33 +1,19 @@
-import type { Interaction } from '@structures/Interaction';
+import type { GuardInput } from '@typings/guards';
 import type {
   AnySelectMenuInteraction,
   AutocompleteInteraction,
   ButtonInteraction,
   ChannelSelectMenuInteraction,
-  Collection,
+  Interaction,
   MentionableSelectMenuInteraction,
-  MessageContextMenuCommandInteraction,
   ModalSubmitInteraction,
   RoleSelectMenuInteraction,
   StringSelectMenuInteraction,
-  UserContextMenuCommandInteraction,
   UserSelectMenuInteraction,
 } from 'discord.js';
 
-export type InteractionType =
-  | 'button'
-  | 'stringSelect'
-  | 'userSelect'
-  | 'roleSelect'
-  | 'mentionableSelect'
-  | 'channelSelect'
-  | 'selectMenu'
-  | 'modal'
-  | 'autocomplete'
-  | 'userContextMenu'
-  | 'messageContextMenu';
-
-export type InteractionTypeMap = {
+/** Discord interaction class for each handler type. */
+export interface InteractionTypeMap {
   button: ButtonInteraction;
   stringSelect: StringSelectMenuInteraction;
   userSelect: UserSelectMenuInteraction;
@@ -37,35 +23,26 @@ export type InteractionTypeMap = {
   selectMenu: AnySelectMenuInteraction;
   modal: ModalSubmitInteraction;
   autocomplete: AutocompleteInteraction;
-  userContextMenu: UserContextMenuCommandInteraction;
-  messageContextMenu: MessageContextMenuCommandInteraction;
-};
-
-export type InteractionFromType<T extends InteractionType> = InteractionTypeMap[T];
-
-export type InteractionEvents<T extends InteractionType> = {
-  run: (interaction: InteractionFromType<T>) => void;
-  error: (error: Error, interaction: InteractionFromType<T>) => void;
-  [key: string]: (...args: never[]) => void;
-};
-
-export type InteractionCollection = Collection<string, Interaction<InteractionType>>;
-
-export type InteractionMatchType = 'exact' | 'startsWith' | 'regex' | 'custom';
-
-export type InteractionMatcher<T extends InteractionType> =
-  | string
-  | RegExp
-  | ((interaction: InteractionFromType<T>) => boolean);
-
-export interface InteractionConfig<T extends InteractionType> {
-  type: T;
-  customId: InteractionMatcher<T>;
-  guards?: InteractionGuard<T> | InteractionGuard<T>[];
 }
 
-export type GuardResult = { success: true } | { success: false };
+/** Name of a handler type. */
+export type InteractionType = keyof InteractionTypeMap;
 
-export type InteractionGuard<T extends InteractionType> =
-  | ((interaction: InteractionFromType<T>) => Promise<GuardResult> | GuardResult)
-  | { execute: (interaction: InteractionFromType<T>) => Promise<GuardResult> | GuardResult };
+/** Discord interaction received by a handler type. */
+export type InteractionFromType<Type extends InteractionType> = InteractionTypeMap[Type];
+
+/** Type guard for each handler type. */
+export type InteractionChecks = {
+  [Type in InteractionType]: (interaction: Interaction) => interaction is InteractionTypeMap[Type];
+};
+
+/** Custom ID to match: an exact value, a pattern, or a predicate. */
+export type InteractionMatcher<Type extends InteractionType> =
+  string | RegExp | ((interaction: InteractionFromType<Type>) => boolean);
+
+/** Options for an Interaction handler. */
+export interface InteractionConfig<Type extends InteractionType> {
+  type: Type;
+  customId: InteractionMatcher<Type>;
+  guards?: GuardInput<InteractionFromType<Type>>;
+}

@@ -1,41 +1,62 @@
+import { Client, Collection, Events } from 'discord.js';
+
 import { loadCommands } from '@handlers/commands';
 import { loadEvents } from '@handlers/events';
 import { loadInteractions } from '@handlers/interactions';
+import { loadJobs } from '@handlers/jobs';
 import { deploy } from '@utils/commandRegistry';
-import { DEFAULT_INTENTS, DEFAULT_PARTIALS } from '@utils/constants';
+import { DEFAULT_CACHE, DEFAULT_INTENTS, DEFAULT_PARTIALS } from '@utils/constants';
 import { AUTO_REGISTER_COMMANDS, DISCORD_TOKEN } from '@utils/environment';
-import { logger } from '@utils/logger';
-import { Client, ClientOptions, Collection } from 'discord.js';
 
 import type { Interaction } from '@structures/Interaction';
 import type { CommandCollection } from '@typings/commands';
 import type { InteractionType } from '@typings/interactions';
+import type { ClientOptions } from 'discord.js';
 
+/** Discord client that loads and holds the bot's commands and interaction handlers. */
 class BotClient extends Client {
   public commands: CommandCollection = new Collection();
   public interactions: Interaction<InteractionType>[] = [];
 
-  constructor(options?: ClientOptions) {
+  /**
+   * @param options - Overrides for the default intents, partials and cache limits.
+   */
+  constructor(options: Partial<ClientOptions> = {}) {
     super({
-      'intents': options?.intents ?? DEFAULT_INTENTS,
-      'partials': options?.partials ?? DEFAULT_PARTIALS,
+      'intents': DEFAULT_INTENTS,
+      'partials': DEFAULT_PARTIALS,
+      'makeCache': DEFAULT_CACHE,
       ...options,
     });
   }
 
+  /** Loads every handler, registers commands when enabled, and logs in. */
   public run = async (): Promise<void> => {
-    try {
-      await loadCommands(this);
-      await loadInteractions(this);
-      await loadEvents(this);
+    const [commands, interactions, events, jobs] = await Promise.all([
+      loadCommands(),
+      loadInteractions(),
+      loadEvents(),
+      loadJobs(),
+    ]);
 
-      if (AUTO_REGISTER_COMMANDS === true) await deploy({ 'commands': this.commands });
+    this.commands = commands;
+    this.interactions = interactions;
 
-      await this.login(DISCORD_TOKEN);
-    } catch (error) {
-      logger.fatal(error, 'Failed to login client');
-      throw error;
+    for (const event of events) {
+      event.register(this);
     }
+
+    this.once(Events.ClientReady, client => {
+      for (const job of jobs) {
+        job.start(client);
+      }
+    });
+
+    if (AUTO_REGISTER_COMMANDS) {
+      await deploy({ commands });
+    }
+
+    await this.login(DISCORD_TOKEN);
   };
 }
 

@@ -1,66 +1,48 @@
 import { Interaction } from '@structures/Interaction';
-import { MessageFlags } from 'discord.js';
+import { replyPrivately } from '@utils/replies';
 
 /**
- * Example string select menu handler demonstrating:
- * - String select menu handling
- * - Accessing selected values
+ * Example string select menu handler.
  *
- * Usage: Create a StringSelectMenu with customId 'example_select'
+ * Usage: create a StringSelectMenu with customId 'example_select'.
  */
 export const ExampleSelectMenu = new Interaction({
   'type': 'stringSelect',
   'customId': 'example_select',
-}).run(async interaction => {
-  const selected = interaction.values.join(', ');
-
-  await interaction.reply({
-    'content': `You selected: ${selected}`,
-    'flags': MessageFlags.Ephemeral,
-  });
-});
+}).run(interaction => replyPrivately(interaction, `You selected: ${interaction.values.join(', ')}`));
 
 /**
- * Example user select menu handler
+ * Example user select menu handler.
  */
 export const UserSelectMenu = new Interaction({
   'type': 'userSelect',
   'customId': 'user_select',
 }).run(async interaction => {
-  const users = interaction.users.map(u => u.username).join(', ');
+  const users = interaction.users.map(user => user.username).join(', ');
 
-  await interaction.reply({
-    'content': `Selected users: ${users}`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  await replyPrivately(interaction, `Selected users: ${users}`);
 });
 
 /**
- * Example role select menu handler
+ * Example role select menu handler.
  */
 export const RoleSelectMenu = new Interaction({
   'type': 'roleSelect',
   'customId': 'role_select',
 }).run(async interaction => {
-  const roles = interaction.roles.map(r => r.name).join(', ');
+  const roles = interaction.roles.map(role => role.name).join(', ');
 
-  await interaction.reply({
-    'content': `Selected roles: ${roles}`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  await replyPrivately(interaction, `Selected roles: ${roles}`);
 });
 
 /**
- * Example channel select menu handler
+ * Example channel select menu handler.
  */
 export const ChannelSelectMenu = new Interaction({
   'type': 'channelSelect',
   'customId': 'channel_select',
 }).run(async interaction => {
-  const channels = interaction.channels.map(c => ('name' in c ? c.name : c.id)).join(', ');
+  const channels = interaction.channels.map(channel => ('name' in channel ? channel.name : channel.id)).join(', ');
 
-  await interaction.reply({
-    'content': `Selected channels: ${channels}`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  await replyPrivately(interaction, `Selected channels: ${channels}`);
 });

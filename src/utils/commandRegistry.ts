@@ -1,131 +1,101 @@
-import { mkdir, readFile, writeFile } from 'fs/promises';
-import { join } from 'path';
-
-import { DISCORD_CLIENT_ID, DISCORD_DEVELOPMENT_GUILD_ID, DISCORD_TOKEN, NODE_ENV } from '@utils/environment';
-import { logger } from '@utils/logger';
 import { REST, Routes } from 'discord.js';
 
-import type { CommandCollection } from '@typings/commands';
-import type { CommandDiff, CommandJSON, DeployOptions, DeployResult, DeployScope } from '@typings/registry';
+import { commandSchema } from '@utils/commandDiff';
+import { DISCORD_CLIENT_ID, DISCORD_DEVELOPMENT_GUILD_ID, DISCORD_TOKEN, NODE_ENV } from '@utils/environment';
+import { toError } from '@utils/errors';
+import { logger } from '@utils/logger';
+import { z } from '@utils/validation';
 
-const CACHE_DIR = join(process.cwd(), '.cache');
-const HASH_FILE = join(CACHE_DIR, 'commands.hash');
+import type { CommandCollection } from '@typings/commands';
+import type { CommandJSON, DeployOptions, DeployResult, DeployScope, RemoteCommand } from '@typings/registry';
 
 const rest = new REST({ 'version': '10' }).setToken(DISCORD_TOKEN);
 
-const resolveScope = (override?: DeployScope): DeployScope => {
-  if (override !== undefined) return override;
-  return NODE_ENV === 'production' ? 'global' : 'guild';
-};
+const resolveScope = (override: DeployScope | undefined): DeployScope =>
+  override ?? (NODE_ENV === 'production' ? 'global' : 'guild');
 
 const getRoute = (scope: DeployScope) =>
   scope === 'guild'
     ? Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_DEVELOPMENT_GUILD_ID)
     : Routes.applicationCommands(DISCORD_CLIENT_ID);
 
+const describeScope = (scope: DeployScope): string =>
+  scope === 'guild' ? `in guild ${DISCORD_DEVELOPMENT_GUILD_ID}` : 'globally';
+
+const getHashFile = (scope: DeployScope) => Bun.file(`.cache/commands.${scope}.hash`);
+
+const readHash = async (scope: DeployScope): Promise<string | undefined> => {
+  const file = getHashFile(scope);
+  const exists = await file.exists();
+
+  return exists ? await file.text() : undefined;
+};
+
+/**
+ * Converts commands to Discord payloads in a stable order.
+ * @param commands - The loaded commands.
+ */
 export const serialize = (commands: CommandCollection): CommandJSON[] =>
-  commands.map(cmd => cmd.data.toJSON() as CommandJSON).sort((a, b) => a.name.localeCompare(b.name));
+  commands.map(command => command.data.toJSON()).sort((a, b) => a.name.localeCompare(b.name));
 
-const hash = (commands: CommandJSON[]): string => {
-  const hasher = new Bun.CryptoHasher('sha256');
-  hasher.update(JSON.stringify(commands));
-  return hasher.digest('hex');
-};
-
-const readHash = async (): Promise<string | undefined> => {
-  try {
-    return await readFile(HASH_FILE, 'utf-8');
-  } catch {
-    return undefined;
-  }
-};
-
-const writeHash = async (value: string): Promise<void> => {
-  await mkdir(CACHE_DIR, { 'recursive': true });
-  await writeFile(HASH_FILE, value, 'utf-8');
-};
-
-const hasChanged = async (current: string): Promise<boolean> => {
-  const cached = await readHash();
-  if (cached === undefined) return true;
-  return cached !== current;
-};
-
+/**
+ * Registers commands with Discord, skipping the request when nothing changed.
+ * @param options - The commands, scope and force flag.
+ */
 export const deploy = async (options: DeployOptions): Promise<DeployResult> => {
+  const { commands, force = false } = options;
   const scope = resolveScope(options.scope);
-  const serialized = serialize(options.commands);
-  const checksum = hash(serialized);
   const route = getRoute(scope);
+  const body = serialize(commands);
+  const hash = Bun.CryptoHasher.hash('sha256', route + JSON.stringify(body), 'hex');
 
-  if (options.force !== true) {
-    const changed = await hasChanged(checksum);
-    if (changed === false) return { 'deployed': false, 'count': serialized.length, scope, 'reason': 'skipped' };
+  if (force === false && (await readHash(scope)) === hash) {
+    return { 'deployed': false, 'count': body.length, scope, 'reason': 'skipped' };
   }
 
   try {
-    await rest.put(route, { 'body': serialized });
-    await writeHash(checksum);
+    await rest.put(route, { body });
+    await getHashFile(scope).write(hash);
 
-    const label = scope === 'guild' ? `to guild ${DISCORD_DEVELOPMENT_GUILD_ID}` : 'globally';
-    logger.info(`Registered ${serialized.length} command(s) ${label}`);
+    logger.info(`Registered ${body.length} command(s) ${describeScope(scope)}`);
 
-    return {
-      'deployed': true,
-      'count': serialized.length,
-      scope,
-      'reason': options.force === true ? 'forced' : 'changed',
-    };
-  } catch (error) {
-    logger.error({ error }, 'Failed to register commands');
+    return { 'deployed': true, 'count': body.length, scope, 'reason': force ? 'forced' : 'changed' };
+  } catch (cause) {
+    logger.error(toError(cause), 'Failed to register commands');
+
     return { 'deployed': false, 'count': 0, scope, 'reason': 'error' };
   }
 };
 
-export const clear = async (scope?: DeployScope): Promise<void> => {
-  const resolved = resolveScope(scope);
-  const route = getRoute(resolved);
+/**
+ * Removes every registered command.
+ * @param override - The scope to clear. Defaults to the one for NODE_ENV.
+ * @returns Whether the commands were removed.
+ */
+export const clear = async (override?: DeployScope): Promise<boolean> => {
+  const scope = resolveScope(override);
 
   try {
-    await rest.put(route, { 'body': [] });
-    await writeHash('');
+    await rest.put(getRoute(scope), { 'body': [] });
+    await getHashFile(scope).write('');
 
-    const label = resolved === 'guild' ? `from guild ${DISCORD_DEVELOPMENT_GUILD_ID}` : 'globally';
-    logger.info(`Cleared all commands ${label}`);
-  } catch (error) {
-    logger.error({ error }, 'Failed to clear commands');
+    logger.info(`Cleared all commands ${describeScope(scope)}`);
+
+    return true;
+  } catch (cause) {
+    logger.error(toError(cause), 'Failed to clear commands');
+
+    return false;
   }
 };
 
-const isCommandArray = (data: unknown): data is CommandJSON[] =>
-  Array.isArray(data) && data.every(item => typeof item === 'object' && item !== null && 'name' in item);
+/**
+ * Fetches the commands Discord has registered.
+ * @param scope - The scope to read. Defaults to the one for NODE_ENV.
+ */
+export const fetchRemote = async (scope?: DeployScope): Promise<RemoteCommand[]> => {
+  const query = new URLSearchParams({ 'with_localizations': 'true' });
+  const commands = await rest.get(getRoute(resolveScope(scope)), { query });
 
-export const fetchRemote = async (scope?: DeployScope): Promise<CommandJSON[]> => {
-  const resolved = resolveScope(scope);
-  const route = getRoute(resolved);
-  const response = await rest.get(route);
-
-  if (isCommandArray(response) === false) return [];
-  return response;
-};
-
-export const diff = (local: CommandJSON[], remote: CommandJSON[]): CommandDiff => {
-  const localNames = new Set(local.map(c => c.name));
-  const remoteNames = new Set(remote.map(c => c.name));
-  const remoteByName = new Map(remote.map(c => [c.name, c]));
-
-  const added = local.filter(c => remoteNames.has(c.name) === false).map(c => c.name);
-  const removed = remote.filter(c => localNames.has(c.name) === false).map(c => c.name);
-
-  const modified: string[] = [];
-  const unchanged: string[] = [];
-
-  for (const cmd of local) {
-    const existing = remoteByName.get(cmd.name);
-    if (existing === undefined) continue;
-
-    if (JSON.stringify(cmd) === JSON.stringify(existing)) unchanged.push(cmd.name);
-    else modified.push(cmd.name);
-  }
-
-  return { local, remote, added, removed, modified, unchanged };
+  return z.array(commandSchema).parse(commands);
 };

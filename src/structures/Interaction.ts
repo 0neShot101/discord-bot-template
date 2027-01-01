@@ -1,109 +1,65 @@
-import { EventEmitter } from '@3xpo/events';
-import { logger } from '@utils/logger';
+import { InteractionHandler } from '@structures/InteractionHandler';
 
 import type {
-  GuardResult,
+  InteractionChecks,
   InteractionConfig,
-  InteractionEvents,
   InteractionFromType,
-  InteractionGuard,
   InteractionMatcher,
   InteractionType,
 } from '@typings/interactions';
+import type { Interaction as DiscordInteraction } from 'discord.js';
 
-export class Interaction<T extends InteractionType> extends EventEmitter<InteractionEvents<T>> {
-  public readonly type: T;
-  public readonly customId: InteractionMatcher<T>;
-  private readonly guards: InteractionGuard<T>[] = [];
+const CHECKS: InteractionChecks = {
+  'button': interaction => interaction.isButton(),
+  'stringSelect': interaction => interaction.isStringSelectMenu(),
+  'userSelect': interaction => interaction.isUserSelectMenu(),
+  'roleSelect': interaction => interaction.isRoleSelectMenu(),
+  'mentionableSelect': interaction => interaction.isMentionableSelectMenu(),
+  'channelSelect': interaction => interaction.isChannelSelectMenu(),
+  'selectMenu': interaction => interaction.isAnySelectMenu(),
+  'modal': interaction => interaction.isModalSubmit(),
+  'autocomplete': interaction => interaction.isAutocomplete(),
+};
 
-  private getInteractionIdentifier = (interaction: InteractionFromType<T>): string | null => {
-    if ('customId' in interaction && typeof interaction.customId === 'string') return interaction.customId;
-    if ('commandName' in interaction && typeof interaction.commandName === 'string') return interaction.commandName;
+const getIdentifier = (interaction: InteractionFromType<InteractionType>): string =>
+  'customId' in interaction ? interaction.customId : interaction.commandName;
 
-    return null;
-  };
+/** Handler for buttons, select menus, modals and autocomplete. */
+export class Interaction<Type extends InteractionType> extends InteractionHandler<InteractionFromType<Type>> {
+  public readonly type: Type;
+  public readonly customId: InteractionMatcher<Type>;
 
   /**
-   * Creates a new Interaction handler.
-   * @param config - The interaction configuration with type, customId matcher, and optional guards.
+   * @param config - The interaction type, custom ID matcher and guards.
    */
-  constructor(config: InteractionConfig<T>) {
-    super();
+  constructor(config: InteractionConfig<Type>) {
+    super(`${config.type} interaction`, config.guards);
     this.type = config.type;
     this.customId = config.customId;
-
-    if (config.guards !== undefined) this.guards = Array.isArray(config.guards) ? config.guards : [config.guards];
   }
 
   /**
-   * Checks if this interaction handler matches the given customId.
+   * Handles an interaction when its type and custom ID match this handler.
+   * @param interaction - Any interaction received from Discord.
+   * @returns The running handler, or undefined when the interaction does not match.
    */
-  public matches = (interaction: InteractionFromType<T>): boolean => {
-    const identifier = this.getInteractionIdentifier(interaction);
-    if (identifier === null) return false;
+  public dispatch = (interaction: DiscordInteraction): Promise<void> | undefined => {
+    const isType = CHECKS[this.type];
 
-    if (typeof this.customId === 'string') return identifier === this.customId;
-    if (this.customId instanceof RegExp) return this.customId.test(identifier);
-    if (typeof this.customId === 'function') return this.customId(interaction);
-
-    return false;
-  };
-
-  /**
-   * Executes all guards for this interaction.
-   */
-  private executeGuards = async (interaction: InteractionFromType<T>): Promise<boolean> => {
-    for (const guard of this.guards) {
-      const fn = typeof guard === 'function' ? guard : guard.execute?.bind(guard);
-      if (fn === undefined) continue;
-
-      const result: GuardResult = await fn(interaction);
-      if (result.success === false) return false;
+    if (isType(interaction) && this.matches(interaction)) {
+      return this.execute(interaction);
     }
-    return true;
+
+    return undefined;
   };
 
-  /**
-   * Registers the main handler for this interaction.
-   * @param handler - The function to run when the interaction is triggered.
-   */
-  public run = (handler: (interaction: InteractionFromType<T>) => Promise<void> | void): this => {
-    this.on('run', async interaction => {
-      try {
-        const guardsPass = await this.executeGuards(interaction);
-        if (guardsPass === false) return;
+  private matches = (interaction: InteractionFromType<Type>): boolean => {
+    if (this.customId instanceof Function) {
+      return this.customId(interaction);
+    }
 
-        await handler(interaction);
-      } catch (error) {
-        const normalizedError = error instanceof Error ? error : new Error(String(error));
+    const identifier = getIdentifier(interaction);
 
-        if (this.listenerCount('error') > 0) return this.emit('error', normalizedError, interaction);
-
-        logger.error(normalizedError, `Error executing interaction handler`);
-
-        if ('replied' in interaction && 'deferred' in interaction) {
-          const errorResponse = { 'content': `An error occurred: \`${normalizedError.message}\``, 'ephemeral': true };
-
-          if (interaction.replied === true || interaction.deferred === true)
-            return await interaction.followUp(errorResponse).catch(() => {});
-
-          await interaction.reply(errorResponse).catch(() => {});
-        }
-      }
-    });
-    return this;
-  };
-
-  /**
-   * Registers a custom error handler for this interaction.
-   * @param handler - The function to run when an error occurs during execution.
-   */
-  public onError = (handler: (error: Error, interaction: InteractionFromType<T>) => Promise<void> | void): this => {
-    this.on('error', (error, interaction) =>
-      Promise.resolve(handler(error, interaction)).catch(error =>
-        logger.error(error, 'There was an error inside the error handler!'),
-      ),
-    );
-    return this;
+    return this.customId instanceof RegExp ? this.customId.test(identifier) : this.customId === identifier;
   };
 }

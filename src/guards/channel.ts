@@ -1,29 +1,19 @@
-import { GuardBuilder } from '@structures/Guard';
-import { MessageFlags } from 'discord.js';
+import { requirement } from '@guards/requirement';
 
-export const guildOnly = new GuardBuilder().run(async (interaction, next) => {
-  if (interaction.guild !== null) return next();
+/** Restricts the command to servers. */
+export const guildOnly = requirement(
+  'This command can only be used in servers.',
+  interaction => interaction.guild !== null,
+);
 
-  await interaction.reply({ 'content': 'This command can only be used in servers.', 'flags': MessageFlags.Ephemeral });
-});
+/** Restricts the command to direct messages. */
+export const dmOnly = requirement('This command can only be used in DMs.', interaction => interaction.guild === null);
 
-export const dmOnly = new GuardBuilder().run(async (interaction, next) => {
-  if (interaction.guild === null) return next();
+const knownChannel = requirement('Could not verify channel.', interaction => interaction.channel !== null);
 
-  await interaction.reply({ 'content': 'This command can only be used in DMs.', 'flags': MessageFlags.Ephemeral });
-});
-
-export const nsfwOnly = new GuardBuilder().run(async (interaction, next) => {
-  if (interaction.channel === null) {
-    await interaction.reply({ 'content': 'Could not verify channel.', 'flags': MessageFlags.Ephemeral });
-    return;
-  }
-
-  if (interaction.channel.isDMBased() === true || ('nsfw' in interaction.channel && interaction.channel.nsfw === true))
-    return next();
-
-  await interaction.reply({
-    'content': 'This command can only be used in NSFW channels.',
-    'flags': MessageFlags.Ephemeral,
-  });
-});
+/** Restricts the command to age-restricted channels and direct messages. */
+export const nsfwOnly = requirement(
+  'This command can only be used in NSFW channels.',
+  ({ channel }) => channel !== null && (channel.isDMBased() || ('nsfw' in channel && channel.nsfw)),
+  knownChannel,
+);

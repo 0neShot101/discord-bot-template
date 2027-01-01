@@ -1,11 +1,6 @@
 import { clear } from '@utils/commandRegistry';
 
-import type { DeployScope } from '@typings/registry';
+import type { CliRunner } from '@typings/cli';
 
-interface Flags {
-  scope?: DeployScope;
-}
-
-export const run = async (flags: Flags): Promise<void> => {
-  await clear(flags.scope);
-};
+/** Removes every registered command in the chosen scope. */
+export const run: CliRunner = ({ scope }) => clear(scope);

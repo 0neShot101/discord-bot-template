@@ -1,4 +1,3 @@
-import { Command } from '@structures/Command';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -13,6 +12,8 @@ import {
   UserSelectMenuBuilder,
 } from 'discord.js';
 
+import { Command } from '@structures/Command';
+
 /**
  * Example command showcasing all interactable types:
  * - Buttons (example_button)
@@ -21,7 +22,6 @@ import {
  * - User Select Menu (user_select)
  * - Role Select Menu (role_select)
  * - Channel Select Menu (channel_select)
- *
  */
 export const ExampleCommand = new Command({
   'builder': builder =>
