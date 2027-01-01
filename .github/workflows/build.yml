@@ -1,0 +1,55 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun test
+
+  build:
+    needs: check
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+            file: discord-bot
+          - name: windows-x64
+            os: windows-latest
+            file: discord-bot.exe
+          - name: darwin-arm64
+            os: macos-latest
+            file: discord-bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Smoke test
+        run: ./dist/${{ matrix.file }} --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: discord-bot-${{ matrix.name }}
+          path: dist/${{ matrix.file }}
+          if-no-files-found: error
