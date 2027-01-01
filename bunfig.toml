@@ -1,0 +1,78 @@
+[fmt]
+ignorePatterns = [".agents/", ".oms/", ".vscode/", "tools/oxlint/anti-slop/", "LICENSE", "README.md"]
+
+[fmt.sortImports]
+groups = ["builtin", "external", "internal", ["parent", "sibling", "index"], "type", "unknown"]
+internalPattern = [
+  "@root/",
+  "@src/",
+  "@cli/",
+  "@guards/",
+  "@handlers/",
+  "@interactables/",
+  "@services/",
+  "@structures/",
+  "@typings/",
+  "@utils/",
+]
+
+[lint]
+typeAware = true
+plugins = [{ name = "anti-slop", specifier = "./tools/oxlint/anti-slop/index.ts" }]
+ignorePatterns = [
+  ".agent/",
+  ".agents/",
+  ".claude/",
+  ".codex/",
+  ".continue/",
+  ".cursor/",
+  ".gemini/",
+  ".oms/",
+  ".opencode/",
+  ".pi/",
+  ".roo/",
+  ".windsurf/",
+  "tools/oxlint/anti-slop/",
+]
+
+[lint.categories]
+correctness = "error"
+
+[lint.rules]
+"anti-slop/no-chained-type-assertions" = "error"
+"anti-slop/no-conditional-empty-object-spread" = "error"
+"anti-slop/no-known-value-widening" = "error"
+"anti-slop/no-module-mocking" = "error"
+"anti-slop/no-object-parameters" = "error"
+"anti-slop/no-reflect-apply" = "error"
+"anti-slop/no-reflect-get" = "error"
+"anti-slop/no-runtime-typeof" = "error"
+"anti-slop/no-shape-in-symbol-names" = "error"
+"anti-slop/no-unknown-parameters" = "error"
+"anti-slop/no-unknown-returns" = "error"
+"anti-slop/no-unknown-type-aliases" = "error"
+"anti-slop/no-unsafe-dictionary-type" = "error"
+"anti-slop/no-widen-then-assert" = "error"
+"anti-slop/require-safety-comment-for-type-assertion" = "error"
+"arrow-body-style" = ["error", "as-needed"]
+"curly" = ["error", "all"]
+"eqeqeq" = "error"
+"func-style" = ["error", "expression"]
+"import/no-duplicates" = "error"
+"max-depth" = ["error", 3]
+"no-console" = "error"
+"no-else-return" = "error"
+"no-inline-comments" = "error"
+"no-restricted-imports" = ["error", { patterns = ["../*"] }]
+"no-var" = "error"
+"no-warning-comments" = "error"
+"prefer-arrow-callback" = "error"
+"prefer-const" = "error"
+"typescript/consistent-type-imports" = "error"
+"typescript/no-explicit-any" = "error"
+"typescript/no-floating-promises" = "error"
+"typescript/no-unused-vars" = ["error", { argsIgnorePattern = "^_" }]
+"typescript/strict-boolean-expressions" = [
+  "error",
+  { allowString = false, allowNumber = false, allowNullableObject = false },
+]
