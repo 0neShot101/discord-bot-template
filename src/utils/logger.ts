@@ -1,50 +1,37 @@
-import { mkdirSync } from 'fs';
-import { join } from 'path';
+import pino from 'pino';
+import pretty from 'pino-pretty';
 
-import pino, { type Logger } from 'pino';
+import { logLevelSchema } from '@utils/environmentSchema';
 
-const { NODE_ENV = 'development', LOG_LEVEL } = process.env;
-const isProd = NODE_ENV === 'production';
-const level = (LOG_LEVEL ?? (isProd ? 'info' : 'debug')).toLowerCase() as
-  | 'trace'
-  | 'debug'
-  | 'info'
-  | 'warn'
-  | 'error'
-  | 'fatal';
+import type { DestinationStream, Logger } from 'pino';
 
-const logDir = join(process.cwd(), 'logs');
-if (isProd) mkdirSync(logDir, { 'recursive': true });
+const { NODE_ENV, LOG_LEVEL } = process.env;
+const isProduction = NODE_ENV === 'production';
 
-const transport = isProd
-  ? pino.transport({
-      'targets': [
-        {
-          'target': 'pino/file',
-          'level': 'info',
-          'options': { 'destination': join(logDir, 'app.log') },
-        },
-        {
-          'target': 'pino/file',
-          'level': 'error',
-          'options': { 'destination': join(logDir, 'error.log') },
-        },
-      ],
-    })
-  : pino.transport({
-      'target': 'pino-pretty',
-      'options': {
-        'colorize': true,
-        'translateTime': 'yyyy-mm-dd HH:MM:ss.l o',
-        'ignore': 'pid,hostname',
-      },
-    });
+const createDestination = (): DestinationStream => {
+  const terminal = pretty({
+    'translateTime': 'yyyy-mm-dd HH:MM:ss.l o',
+    'ignore': 'pid,hostname',
+    'sync': true,
+  });
 
+  if (isProduction === false) {
+    return terminal;
+  }
+
+  return pino.multistream([
+    { 'level': 'info', 'stream': terminal },
+    { 'level': 'info', 'stream': pino.destination({ 'dest': 'logs/app.log', 'mkdir': true, 'sync': true }) },
+    { 'level': 'error', 'stream': pino.destination({ 'dest': 'logs/error.log', 'mkdir': true, 'sync': true }) },
+  ]);
+};
+
+/** Shared logger. Streams run in process because compiled executables cannot load pino's transport workers. */
 export const logger: Logger = pino(
   {
-    level,
+    'level': logLevelSchema.safeParse(LOG_LEVEL).data ?? (isProduction ? 'info' : 'debug'),
     'base': {},
     'timestamp': pino.stdTimeFunctions.isoTime,
   },
-  transport,
+  createDestination(),
 );

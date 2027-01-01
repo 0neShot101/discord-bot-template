@@ -1,54 +1,40 @@
 {
   "compilerOptions": {
-    "lib": ["ESNext", "DOM"],
-    "target": "ES2022",
+    "lib": ["ESNext"],
+    "target": "ESNext",
     "module": "ESNext",
-
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "noEmit": false,
-
     "moduleResolution": "bundler",
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
+    "moduleDetection": "force",
     "resolveJsonModule": true,
-
-    "jsx": "react-jsx",
-    "allowJs": true,
-
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
 
     "strict": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
-    "strictFunctionTypes": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "forceConsistentCasingInFileNames": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true,
 
     "skipLibCheck": true,
 
     "paths": {
-      "@/*": ["./src/*"],
-      "@utils/*": ["./src/utils/*"],
-      "@structures/*": ["./src/structures/*"],
-      "@handlers/*": ["./src/handlers/*"],
-      "@typings/*": ["./src/types/*"],
-      "@guards/*": ["./src/guards/*"],
-      "@services/*": ["./src/services/*"],
-      "@interactables/*": ["./src/interactables/*"],
+      "@root/*": ["./*"],
       "@src/*": ["./src/*"],
-      "@cli/*": ["./src/cli/*"]
+      "@cli/*": ["./src/cli/*"],
+      "@guards/*": ["./src/guards/*"],
+      "@handlers/*": ["./src/handlers/*"],
+      "@interactables/*": ["./src/interactables/*"],
+      "@services/*": ["./src/services/*"],
+      "@structures/*": ["./src/structures/*"],
+      "@typings/*": ["./src/types/*"],
+      "@utils/*": ["./src/utils/*"]
     },
 
-    "types": ["bun-types"]
+    "types": ["bun"]
   },
 
-  "include": ["src/**/*", "src/types/global.d.ts"],
-
-  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts"]
+  "include": ["src/**/*", "tests/**/*"],
+  "exclude": ["node_modules", "dist"]
 }

@@ -1,45 +1,23 @@
-import { join } from 'path';
+import { Collection } from 'discord.js';
 
-import { Client } from '@structures/Client';
+import { loadMembers } from '@handlers/modules';
 import { Command } from '@structures/Command';
 import { ContextMenuCommand } from '@structures/ContextMenuCommand';
-import { logger } from '@utils/logger';
-import { walkDirectory } from '@utils/walkDirectory';
 
-export const loadCommands = async (client: Client) => {
-  const base = join(process.cwd(), 'src', 'interactables');
-  const dirs = [join(base, 'commands'), join(base, 'contextMenus')];
+import type { AnyCommand, CommandCollection } from '@typings/commands';
 
-  const allFiles: string[] = [];
-  for (const dir of dirs) {
-    try {
-      const files = await walkDirectory(dir);
-      allFiles.push(...files);
-    } catch {
-      logger.debug({ dir }, 'Directory not found, skipping');
-    }
-  }
+const isCommand = (value: unknown): value is AnyCommand =>
+  value instanceof Command || value instanceof ContextMenuCommand;
 
-  const results = await Promise.all(
-    allFiles
-      .filter(file => file.endsWith('.ts') || file.endsWith('.js'))
-      .map(async file => {
-        try {
-          const module = await import(file);
-          const commands = Object.values(module).filter(
-            (x): x is Command | ContextMenuCommand => x instanceof Command || x instanceof ContextMenuCommand,
-          );
+/**
+ * Loads every slash and context menu command, keyed by name.
+ */
+export const loadCommands = async (): Promise<CommandCollection> => {
+  const modules = import.meta.glob<object>([
+    '@interactables/commands/**/*.{ts,js}',
+    '@interactables/contextMenus/**/*.{ts,js}',
+  ]);
+  const commands = await loadMembers(modules, isCommand, 'commands');
 
-          for (const command of commands) client.commands.set(command.data.name, command);
-
-          return commands.length;
-        } catch (error) {
-          logger.error({ file, error }, 'Failed to load command file');
-          return 0;
-        }
-      }),
-  );
-
-  const count = results.reduce((a, b) => a + b, 0);
-  logger.info(`Loaded ${count} command(s)`);
+  return new Collection(commands.map(command => [command.data.name, command]));
 };

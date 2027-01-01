@@ -1,37 +1,43 @@
+import { ApplicationCommandType } from 'discord.js';
+
 import { ContextMenuCommand } from '@structures/ContextMenuCommand';
-import { ApplicationCommandType, MessageFlags } from 'discord.js';
+import { replyPrivately } from '@utils/replies';
 
 /**
- * Example user context menu command demonstrating:
- * - Right-click on a user → Apps → "Get User Info"
- * - Accessing target user data
+ * Example user context menu command.
  *
+ * Usage: right-click a user, then Apps, then "Get User Info".
  */
 export const UserInfoContextMenu = new ContextMenuCommand({
   'builder': builder => builder.setName('Get User Info').setType(ApplicationCommandType.User),
 }).run(async interaction => {
-  if (!('targetUser' in interaction)) return;
-  const user = interaction.targetUser;
+  if (interaction.isUserContextMenuCommand() === false) {
+    return;
+  }
 
-  await interaction.reply({
-    'content': `**User Info**\n> **Username:** ${user.username}\n> **ID:** ${user.id}\n> **Created:** <t:${Math.floor(user.createdTimestamp / 1000)}:R>`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  const { username, id, createdTimestamp } = interaction.targetUser;
+  const createdAt = Math.floor(createdTimestamp / 1000);
+
+  await replyPrivately(
+    interaction,
+    `**User Info**\n> **Username:** ${username}\n> **ID:** ${id}\n> **Created:** <t:${createdAt}:R>`,
+  );
 });
 
 /**
- * Example message context menu command demonstrating:
- * - Right-click on a message → Apps → "Quote Message"
- * - Accessing target message data
+ * Example message context menu command.
+ *
+ * Usage: right-click a message, then Apps, then "Quote Message".
  */
 export const QuoteMessageContextMenu = new ContextMenuCommand({
   'builder': builder => builder.setName('Quote Message').setType(ApplicationCommandType.Message),
 }).run(async interaction => {
-  if (!('targetMessage' in interaction)) return;
-  const message = interaction.targetMessage;
+  if (interaction.isMessageContextMenuCommand() === false) {
+    return;
+  }
 
-  await interaction.reply({
-    'content': `**Quote from ${message.author.username}:**\n> ${message.content || '*No text content*'}`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  const { author, content } = interaction.targetMessage;
+  const quote = content === '' ? '*No text content*' : content;
+
+  await replyPrivately(interaction, `**Quote from ${author.username}:**\n> ${quote}`);
 });

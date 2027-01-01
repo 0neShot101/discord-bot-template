@@ -1,26 +1,17 @@
 import { loadCommands } from '@handlers/commands';
-import { Client } from '@structures/Client';
 import { deploy } from '@utils/commandRegistry';
 import { logger } from '@utils/logger';
 
-import type { DeployScope } from '@typings/registry';
+import type { CliRunner } from '@typings/cli';
 
-interface Flags {
-  scope?: DeployScope;
-  force: boolean;
-}
+/** Registers the local commands with Discord. */
+export const run: CliRunner = async ({ scope, force }) => {
+  const commands = await loadCommands();
+  const result = await deploy({ commands, scope, force });
 
-export const run = async (flags: Flags): Promise<void> => {
-  const client = new Client();
-  await loadCommands(client);
+  if (result.reason === 'skipped') {
+    logger.info('No command changes detected. Use --force to deploy anyway.');
+  }
 
-  const result = await deploy({
-    'commands': client.commands,
-    'scope': flags.scope,
-    'force': flags.force,
-  });
-
-  if (result.reason === 'skipped') logger.info('No command changes detected. Use --force to deploy anyway.');
-
-  if (result.reason === 'error') process.exit(1);
+  return result.reason !== 'error';
 };

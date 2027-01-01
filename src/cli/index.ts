@@ -1,43 +1,75 @@
-/* eslint-disable no-console */
 import { logger } from '@utils/logger';
 
+import type { CliCommand, CliFlags } from '@typings/cli';
 import type { DeployScope } from '@typings/registry';
 
-const SUBCOMMANDS = ['deploy', 'clear', 'list'] as const;
-type Subcommand = (typeof SUBCOMMANDS)[number];
+const USAGE = `Usage: discord-bot [commands <subcommand> [flags]]
 
-const isSubcommand = (value: string): value is Subcommand => (SUBCOMMANDS as readonly string[]).includes(value);
+Run without arguments to start the bot.
 
-const printUsage = () => {
-  console.log('Usage: bun run commands <subcommand>\n');
-  console.log('Subcommands:');
-  console.log('  deploy   Deploy slash commands to Discord');
-  console.log('  clear    Remove all registered commands from Discord');
-  console.log('  list     Compare local commands against registered commands\n');
-  console.log('Flags:');
-  console.log('  --global   Force global scope (production)');
-  console.log('  --guild    Force guild scope (development)');
-  console.log('  --force    Skip change detection and force deploy');
+Subcommands:
+  deploy   Deploy slash commands to Discord
+  clear    Remove all registered commands from Discord
+  list     Compare local commands against registered commands
+
+Flags:
+  --global   Force global scope (production)
+  --guild    Force guild scope (development)
+  --force    Skip change detection and force deploy
+`;
+
+const loadCommand = async (name: string | undefined): Promise<CliCommand | undefined> => {
+  switch (name) {
+    case 'deploy':
+      return await import('@cli/commands/deploy');
+    case 'clear':
+      return await import('@cli/commands/clear');
+    case 'list':
+      return await import('@cli/commands/list');
+    default:
+      return undefined;
+  }
 };
 
-const args = process.argv.slice(2);
-const subcommand = args[0];
+const getScope = (flags: string[]): DeployScope | undefined => {
+  if (flags.includes('--global')) {
+    return 'global';
+  }
 
-if (subcommand === undefined || isSubcommand(subcommand) === false) {
-  printUsage();
-  process.exit(subcommand === undefined ? 0 : 1);
-}
+  return flags.includes('--guild') ? 'guild' : undefined;
+};
 
-const hasFlag = (flag: string) => args.includes(flag);
+/**
+ * Runs a command line subcommand.
+ * @param args - The arguments after the executable or script name.
+ * @returns The process exit code.
+ */
+export const runCli = async (args: string[]): Promise<number> => {
+  const [group, name, ...rest] = args;
+  const wantsHelp = group === '--help' || (group === 'commands' && name === undefined);
 
-if (hasFlag('--global') && hasFlag('--guild')) {
-  logger.error('Cannot specify both --global and --guild');
-  process.exit(1);
-}
+  if (wantsHelp) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
 
-const scope: DeployScope | undefined = hasFlag('--global') ? 'global' : hasFlag('--guild') ? 'guild' : undefined;
+  const command = group === 'commands' ? await loadCommand(name) : undefined;
 
-const force = hasFlag('--force');
+  if (command === undefined) {
+    process.stderr.write(USAGE);
+    return 1;
+  }
 
-const handler = await import(`@cli/commands/${subcommand}`);
-await handler.run({ scope, force });
+  if (rest.includes('--global') && rest.includes('--guild')) {
+    logger.error('Cannot specify both --global and --guild');
+    return 1;
+  }
+
+  const flags: CliFlags = {
+    'scope': getScope(rest),
+    'force': rest.includes('--force'),
+  };
+
+  const succeeded = await command.run(flags);
+  return succeeded ? 0 : 1;
+};

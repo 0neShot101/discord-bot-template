@@ -1,24 +1,17 @@
 {
   "recommendations": [
+    "oven.bun-vscode",
     "esbenp.prettier-vscode",
-    "dbaeumer.vscode-eslint",
-
     "ms-vscode.vscode-typescript-next",
     "ms-vscode.vscode-json",
-
     "mikestead.dotenv",
-
     "christian-kohler.npm-intellisense",
     "leizongmin.node-module-intellisense",
-
     "humao.rest-client",
-
     "eamodio.gitlens",
     "mhutchie.git-graph",
-
     "usernamehw.errorlens",
     "streetsidesoftware.code-spell-checker",
-
     "ms-azuretools.vscode-docker",
     "ms-vscode-remote.remote-containers"
   ],

@@ -1,48 +1,44 @@
 import { Interaction } from '@structures/Interaction';
 
+const SEARCH_PATTERN = /^search_(.+)$/;
+
+const FRUITS = [
+  { 'name': 'Apple', 'value': 'apple' },
+  { 'name': 'Banana', 'value': 'banana' },
+  { 'name': 'Cherry', 'value': 'cherry' },
+  { 'name': 'Date', 'value': 'date' },
+  { 'name': 'Elderberry', 'value': 'elderberry' },
+];
+
 /**
- * Example autocomplete handler demonstrating:
- * - Autocomplete response for slash command options
- * - Filtering choices based on user input
+ * Example autocomplete handler that filters choices by what the user typed.
  *
- * Usage: Add autocomplete: true to a slash command option
+ * Usage: set autocomplete to true on an option of the command 'example_autocomplete'.
  */
 export const ExampleAutocomplete = new Interaction({
   'type': 'autocomplete',
   'customId': 'example_autocomplete',
 }).run(async interaction => {
-  const focusedValue = interaction.options.getFocused().toLowerCase();
+  const query = interaction.options.getFocused().toLowerCase();
 
-  const choices = [
-    { 'name': 'Apple', 'value': 'apple' },
-    { 'name': 'Banana', 'value': 'banana' },
-    { 'name': 'Cherry', 'value': 'cherry' },
-    { 'name': 'Date', 'value': 'date' },
-    { 'name': 'Elderberry', 'value': 'elderberry' },
-  ];
-
-  const filtered = choices.filter(choice => choice.name.toLowerCase().includes(focusedValue)).slice(0, 25);
-
-  await interaction.respond(filtered);
+  await interaction.respond(FRUITS.filter(fruit => fruit.value.includes(query)));
 });
 
 /**
- * Example using regex to match multiple autocomplete handlers
- * Matches: search_users, search_items, search_guilds, etc.
+ * Example autocomplete handler that serves several commands with a pattern,
+ * such as search_users and search_items.
  */
 export const SearchAutocomplete = new Interaction({
   'type': 'autocomplete',
-  'customId': /^search_(.+)$/,
+  'customId': SEARCH_PATTERN,
 }).run(async interaction => {
-  const focusedValue = interaction.options.getFocused().toLowerCase();
-  const match = interaction.commandName.match(/^search_(.+)$/);
-  const searchType = match?.[1] ?? 'items';
+  const query = interaction.options.getFocused().toLowerCase();
+  const category = SEARCH_PATTERN.exec(interaction.commandName)?.[1] ?? 'items';
 
-  const results = [
-    { 'name': `${searchType}: Result 1 for "${focusedValue}"`, 'value': `${searchType}_1` },
-    { 'name': `${searchType}: Result 2 for "${focusedValue}"`, 'value': `${searchType}_2` },
-    { 'name': `${searchType}: Result 3 for "${focusedValue}"`, 'value': `${searchType}_3` },
-  ];
-
-  await interaction.respond(results.slice(0, 25));
+  await interaction.respond(
+    [1, 2, 3].map(rank => ({
+      'name': `${category}: Result ${rank} for "${query}"`,
+      'value': `${category}_${rank}`,
+    })),
+  );
 });

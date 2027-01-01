@@ -1,12 +1,10 @@
 import { Interaction } from '@structures/Interaction';
-import { MessageFlags } from 'discord.js';
+import { replyPrivately } from '@utils/replies';
 
 /**
- * Example modal handler demonstrating:
- * - Modal submission handling
- * - Extracting field values from modal
+ * Example modal handler that reads submitted fields.
  *
- * Usage: Show modal with customId 'example_modal' and fields 'title', 'description'
+ * Usage: show a modal with customId 'example_modal' and fields 'title' and 'description'.
  */
 export const ExampleModal = new Interaction({
   'type': 'modal',
@@ -15,14 +13,11 @@ export const ExampleModal = new Interaction({
   const title = interaction.fields.getTextInputValue('title');
   const description = interaction.fields.getTextInputValue('description');
 
-  await interaction.reply({
-    'content': `**Submitted:**\n> **Title:** ${title}\n> **Description:** ${description}`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  await replyPrivately(interaction, `**Submitted:**\n> **Title:** ${title}\n> **Description:** ${description}`);
 });
 
 /**
- * Example using function matching for complex customId logic
+ * Example modal handler that matches custom IDs with a function.
  */
 export const FeedbackModal = new Interaction({
   'type': 'modal',
@@ -31,8 +26,5 @@ export const FeedbackModal = new Interaction({
   const feedback = interaction.fields.getTextInputValue('feedback');
   const category = interaction.customId.replace('feedback_', '');
 
-  await interaction.reply({
-    'content': `**Feedback received for ${category}:**\n${feedback}`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  await replyPrivately(interaction, `**Feedback received for ${category}:**\n${feedback}`);
 });

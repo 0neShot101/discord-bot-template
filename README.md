@@ -1,153 +1,310 @@
-<p align="center">
-	<img src="https://i.imgur.com/ugzrV7e.png" alt="Discord Bot Template" width="200">
+<div align="center">
+
+<img src="https://i.imgur.com/ugzrV7e.png" alt="Discord Bot Template" width="160">
+
+<h1>Discord Bot Template</h1>
+
+<p>A Discord.js starter that compiles your whole bot into one executable with Bun.</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Bun-1.5-000000?style=flat-square&logo=bun&logoColor=white" alt="Bun 1.5">
+  <img src="https://img.shields.io/badge/Discord.js-14-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord.js 14">
+  <img src="https://img.shields.io/badge/TypeScript-7.1-007ACC?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 7.1">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Source_Available-blue?style=flat-square" alt="Source-available license"></a>
 </p>
 
-# Discord Bot Template
-
-<p align="center">
-	<a href="https://discord.js.org"><img src="https://img.shields.io/badge/Discord.js-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord.js"></a>
-	<a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-000000?style=for-the-badge&logo=bun&logoColor=white" alt="Runs on Bun"></a>
-	<a href="https://typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript"></a>
-	<a href="https://www.mongodb.com"><img src="https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB"></a>
-	<a href="https://redis.io"><img src="https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis"></a>
-	<a href="https://eslint.org"><img src="https://img.shields.io/badge/ESLint-4B3263?style=for-the-badge&logo=eslint&logoColor=white" alt="ESLint"></a>
-	<a href="https://prettier.io"><img src="https://img.shields.io/badge/Prettier-F7B93E?style=for-the-badge&logo=prettier&logoColor=black" alt="Prettier"></a>
-	<a href="./LICENSE"><img src="https://img.shields.io/badge/License-Source_Available-blue?style=for-the-badge" alt="License"></a>
-</p>
-
-An opinionated Discord.js v14 starter that pairs Bun, TypeScript, and a modular architecture so you can focus on shipping features instead of wiring boilerplate. Commands, events, buttons, dropdowns, and modals auto-load, guards are reusable middleware, and MongoDB plus Redis connections are ready out of the box.
-
-## Highlights
-- Command framework with reusable guard middleware, automatic subcommand routing, and typed error hooks (`src/structures/Command.ts`).
-- Interaction loader that discovers buttons, dropdowns, select menus, modals, and context menu handlers from `src/interactables/**` with zero manual registration.
-- Environment bootstrapper that creates `.env` from `.env.example`, validates required keys, and even opens an editor for you when values are missing.
-- Built-in MongoDB client with command logging plus a Redis cache that gracefully falls back to in-memory storage.
-- Bun-powered DX: watch mode via `bun --watch`, fast installs, strict TypeScript config, ESLint + Prettier.
-- Structured logging powered by Pino with pretty console output in development and file outputs in production.
-
-## Requirements
-- [Bun](https://bun.sh/docs/installation) 1.1+ (provides the runtime, package manager, and Redis bindings).
-- Node.js 18+ is recommended for tooling compatibility (TypeScript, ESLint).
-- A Discord application with a bot token and at least one guild you can use for development.
-- MongoDB and Redis instances (local Docker containers work fine) if you plan to use the provided services.
-
-## Getting Started
-1. Clone the repository and install dependencies
-
-	```bash
-	git clone https://github.com/0neShot101/discord-bot-template.git discord-bot-template
-	cd discord-bot-template
-	bun install
-	```
-
-2. Copy the example environment file and fill in your credentials
-
-	```bash
-	cp .env.example .env
-	```
-
-3. Start the bot in watch mode while you iterate
-
-	```bash
-	bun dev
-	```
-
-4. Run `bun start` when you want to execute the compiled app, or `bun run build` to emit `dist/` only.
-
-## Available Scripts
-| Command        | Description |
-| -------------- | ----------- |
-| `bun dev`      | Runs `src/index.ts` in watch mode for rapid iteration.
-| `bun start`    | Runs the bot once (no watch) via Bun runtime.
-| `bun run build`| Transpiles TypeScript into `dist/` using `tsc`.
-| `bun run typecheck` | Runs the TypeScript compiler with `--noEmit` for CI.
-| `bun run lint` | ESLint across the repo using the flat config in `eslint.config.js`.
-| `bun run format` | Applies Prettier to every supported file.
-| `bun run commands deploy` | Deploy slash commands to Discord (guild or global).
-| `bun run commands clear` | Remove all registered commands from Discord.
-| `bun run commands list` | Compare local commands against what Discord has registered.
-
-### Command Registration
-Slash commands need to be registered with Discord before they appear in servers. The template handles this automatically in development and gives you a CLI for production.
-
-**Development (automatic):** When `NODE_ENV=development` (the default), commands auto-register to your dev guild on startup. Guild-scoped commands propagate instantly so you can iterate fast. Hash-based change detection skips the API call if nothing changed.
-
-**Production (explicit):** Auto-registration is off by default in production. Deploy commands when you're ready:
-
-```bash
-bun run commands deploy          # auto-detects scope from NODE_ENV
-bun run commands deploy --global # force global registration
-bun run commands deploy --guild  # force guild registration
-bun run commands deploy --force  # skip change detection
-bun run commands clear --global  # remove all global commands
-bun run commands list            # diff local vs registered commands
-```
-
-**Separate dev/prod bots:** Use different `.env` files per environment with different bot credentials. The `.env` is gitignored so each environment gets its own config.
-
-## Environment Variables
-| Key | Required | Description |
-| --- | -------- | ----------- |
-| `DISCORD_TOKEN` | Yes | Bot token from the Discord Developer Portal.
-| `DISCORD_CLIENT_ID` | Yes | Application (bot) ID used for slash command registration.
-| `DISCORD_DEVELOPMENT_GUILD_ID` | Yes | Guild ID used for registering commands during development.
-| `MONGODB_URI` | No | MongoDB connection string (leave empty to disable).
-| `MONGODB_DB_NAME` | No | Database name to use once connected (leave empty to disable).
-| `REDIS_URL` | No | Redis connection string (falls back to in-memory cache if unavailable).
-| `NODE_ENV` | No | Defaults to `development`. Controls logging verbosity and command registration scope.
-| `LOG_LEVEL` | No | Overrides default Pino log level.
-| `AUTO_REGISTER_COMMANDS` | No | Auto-register commands on startup. Defaults to `true` in development, `false` in production.
-
-> Tip: `src/utils/environment.ts` validates these keys at startup, creates `.env` if it is missing, and attempts to open the file in your editor when required keys are absent. Fill everything out once and the template will refuse to boot with incomplete configuration, saving time later.
-
-## Project Layout
-```
-src/
-  index.ts                # Entry point, signal handlers, client.run()
-  client.ts               # Client instance (separate from index to avoid circular imports)
-  cli/                    # Command registration CLI (bun run commands)
-  events/                 # Event definitions extending src/structures/Event.ts
-  guards/                 # Middleware such as cooldown, access, permissions
-  handlers/               # File system loaders for commands, events, interactions
-  interactables/          # Slash commands, buttons, dropdowns, modals, context menus
-  services/database/      # MongoDB + Redis helpers (lazy connections)
-  structures/             # Base classes for commands, interactions, events, guards
-  types/                  # TypeScript type definitions
-  utils/                  # Logging, env management, shutdown hooks, walkers
-```
-
-Path aliases (`@utils`, `@structures`, etc.) are defined in `tsconfig.json`, so imports stay concise.
-
-## Working With Commands and Interactions
-- **Slash commands**: Create a new file under `src/interactables/commands`. Export instances of `Command` (or `ContextMenuCommand`) and call `.run()` with your handler. Attach guard middleware via the `guards` property to reuse cooldowns, channel restrictions, or permission checks.
-- **Buttons, select menus, modals, dropdowns**: Place files in the matching folder under `src/interactables`. Each file exports `Interaction` instances keyed by their custom IDs. The loader handles registration automatically.
-- **Events**: Add `Event` instances to `src/events`. Setting the second constructor argument to `true` marks the event as once-only (see `ready.ts`).
-
-### Subcommands made easy
-`src/utils/subCommandRouter.ts` parses the builder config and routes nested subcommands before your handler executes. Use the `subcommands` property when creating a `Command` to keep large commands tidy without manual switch statements.
-
-## Data Layer
-- **MongoDB**: `src/services/database/mongodb.ts` creates a client lazily — no connection happens until a command actually queries the database. Import `mongodb` and call `.collection()` anywhere. Operations are logged at debug level. Both MongoDB and its database name are optional; leave the env vars empty to disable.
-- **Redis cache**: `src/services/database/redis.ts` wraps Bun's Redis client. Call `redis.connect()` when you need it. If Redis is unreachable or unconfigured, it silently falls back to an in-memory map.
-- **Graceful shutdown**: `src/utils/shutdown.ts` listens to `SIGINT`/`SIGTERM`, closes database clients, and exits cleanly to avoid dangling connections.
-
-## Deployment Notes
-1. Set `NODE_ENV=production` in your production `.env`.
-2. Deploy slash commands before going live: `bun run commands deploy`.
-3. Ensure MongoDB and Redis are reachable from your host if you use them (cloud services, managed instances, or Docker containers with exposed ports).
-4. Configure log rotation by mounting `./logs` or redirecting stdout wherever you deploy; production logging writes to `logs/app.log` and `logs/error.log`.
-5. Use `bun run build` followed by `bun start` with a process manager (PM2, systemd) if you prefer running compiled output.
+</div>
 
 ---
+
+## Overview
+
+This is a starting point for Discord bots written in TypeScript. You add a file for each command, button, modal, event or scheduled job, and the template finds it, registers it and handles its errors. The same code runs from source while you develop and as a single executable when you deploy.
+
+Most bot starters leave you with a folder of source code, a runtime and `node_modules` to keep in sync on the server. This one uses Bun's ahead-of-time compiler, so a server only needs one file and its settings. Databases are optional modules: one that you never import is never connected to and never ends up in the executable.
+
+## Features
+
+- **Single executable**: Commands, events, dependencies and the Bun runtime ship in one file for Windows, macOS or Linux.
+- **Automatic loading**: Files in `src/interactables`, `src/events` and `src/jobs` are found without a registration list, including inside the executable.
+- **Guards**: Reusable checks for cooldowns, roles, permissions and channels run before a command.
+- **Subcommand routing**: Subcommands and groups map to handlers in the command's config.
+- **Scheduled jobs**: Cron expressions run tasks inside the bot without a system scheduler.
+- **Optional databases**: Redis, SQL and MongoDB modules are ready to import when you need them.
+- **Command deployment**: A built-in command line registers, clears and compares slash commands.
+- **One toolchain**: Bun runs, tests, type checks, lints and formats the project.
+
+## Table of Contents
+
+- [Quick Start](#quick-start)
+- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Building Executables](#building-executables)
+- [Databases](#databases)
+- [Configuration](#configuration)
+- [Project Structure](#project-structure)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Quick Start
+
+You need [Bun](https://bun.sh) 1.5 or later and a bot token from the [Discord Developer Portal](https://discord.com/developers/applications).
+
+```bash
+git clone https://github.com/0neShot101/discord-bot-template.git && cd discord-bot-template
+bun install && cp .env.example .env
+bun dev
+```
+
+Fill in the three `DISCORD_` values in `.env` before the last command. The terminal shows how many commands, interactions, events and jobs were loaded, then `Logged in as` with your bot's name. Type `/ping` in your development server to try it.
+
+The default intents in `src/utils/constants.ts` include Message Content, so the bot can read message text. Turn it on under **Bot** in the Developer Portal, or remove it from that file. To listen for members joining or leaving, add `GatewayIntentBits.GuildMembers` there and turn on Server Members in the portal.
+
+## How It Works
+
+`src/index.ts` starts the bot when it gets no arguments and the command line otherwise. On startup the bot checks its environment variables, loads every handler, registers slash commands if that is enabled, and logs in.
+
+The loaders in `src/handlers` use `import.meta.glob`. Bun resolves it from disk when you run the source, and embeds the matching files when it compiles. That is why new files need no registration in either mode.
+
+| Situation | What happens |
+| --- | --- |
+| A required variable is missing in development | The bot creates `.env` from the template, opens it in an editor and exits |
+| A required variable is missing in production | The bot logs the problem and exits with code 1 |
+| A handler file fails to load | The error is logged and the other files still load |
+| A guard denies an interaction | The user gets a private reply and the handler does not run |
+| A handler throws | The full error is logged and the user gets a generic private reply, unless `onError` is set |
+| The process gets `SIGINT` or `SIGTERM` | The bot disconnects, closes the databases you imported and exits |
+
+## Architecture
+
+```mermaid
+graph TD
+    A[src/index.ts] -->|no arguments| B[src/bot.ts]
+    A -->|commands| C[src/cli]
+    B --> D[Client]
+    D --> E[Loaders in src/handlers]
+    E --> F[Commands and interactions]
+    E --> G[Events]
+    E --> H[Jobs]
+    G -->|interactionCreate| F
+    F --> I[Guards]
+    I --> J[Your handler]
+    C --> K[Discord REST API]
+    D --> K
+```
+
+## Installation
+
+**Prerequisites**
+
+- Bun 1.5 or later: `curl -fsSL https://bun.sh/install | bash`, or `powershell -c "irm bun.sh/install.ps1 | iex"` on Windows
+- A Discord application with a bot token
+- A Discord server for development
+
+**Clone and install**
+
+```bash
+git clone https://github.com/0neShot101/discord-bot-template.git
+cd discord-bot-template
+bun install
+```
+
+**Set up the environment**
+
+```bash
+cp .env.example .env
+```
+
+Set `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` and `DISCORD_DEVELOPMENT_GUILD_ID`. [Configuration](#configuration) lists every variable.
+
+**Verify**
+
+```bash
+bun test
+bun run commands --help
+```
+
+## Usage
+
+### Slash commands
+
+Create a file in `src/interactables/commands`:
+
+```ts
+import { guildOnly } from '@guards/channel';
+import { cooldown } from '@guards/cooldown';
+import { Command } from '@structures/Command';
+import { replyPrivately } from '@utils/replies';
+
+/** Rolls a die. */
+export const RollCommand = new Command({
+  'builder': builder => builder.setName('roll').setDescription('Roll a die'),
+  'guards': [guildOnly, cooldown(3)],
+}).run(interaction => replyPrivately(interaction, `You rolled ${Math.ceil(Math.random() * 6)}`));
+```
+
+For subcommands, add a `subcommands` object keyed by name. `src/interactables/commands/example.ts` shows all of them.
+
+### Buttons, menus, modals and autocomplete
+
+Create a file in `buttons`, `selectMenus`, `modals` or `dropdowns`. The custom ID can be a string, a pattern or a function:
+
+```ts
+import { Interaction } from '@structures/Interaction';
+import { replyPrivately } from '@utils/replies';
+
+/** Closes a ticket. */
+export const CloseButton = new Interaction({
+  'type': 'button',
+  'customId': /^close_\d+$/,
+}).run(interaction => replyPrivately(interaction, 'Ticket closed.'));
+```
+
+### Scheduled jobs
+
+Create a file in `src/jobs`. Jobs start once the bot is online, and a run never overlaps the previous one:
+
+```ts
+import { Job } from '@structures/Job';
+import { logger } from '@utils/logger';
+
+/** Logs the server count every morning. */
+export const report = new Job('report', '0 9 * * *', { 'tz': 'America/New_York' }).run(client => {
+  logger.info({ 'guilds': client.guilds.cache.size }, 'Daily report');
+});
+```
+
+### What you can export
+
+| Class | Folder | Runs when |
+| --- | --- | --- |
+| `Command` | `src/interactables/commands` | A user runs a slash command |
+| `ContextMenuCommand` | `src/interactables/contextMenus` | A user picks it from a right-click menu |
+| `Interaction` | `src/interactables/{buttons,selectMenus,modals,dropdowns}` | A component with a matching custom ID is used |
+| `Event` | `src/events` | Discord.js emits the event |
+| `Job` | `src/jobs` | Its cron schedule is due |
+
+### Registering commands
+
+In development, commands register to your development server on startup. In production you register them yourself. An unchanged set of commands is skipped.
+
+| Command | Purpose |
+| --- | --- |
+| `bun run commands deploy` | Registers the commands in the scope for `NODE_ENV` |
+| `bun run commands clear` | Removes every registered command |
+| `bun run commands list` | Compares local commands with the registered ones |
+
+Add `--global` or `--guild` to choose the scope, and `--force` to deploy unchanged commands. In an executable, replace `bun run commands` with `./discord-bot commands`.
+
+## Building Executables
+
+```bash
+bun run build
+```
+
+This compiles the bot to machine code at `dist/discord-bot`, or `dist/discord-bot.exe` on Windows. Copy that file to the server, put a `.env` in the folder you run it from, and start it:
+
+```bash
+./discord-bot commands deploy
+./discord-bot
+```
+
+An executable runs on one operating system, and Bun can only compile to machine code for the system it runs on. There are two ways to get the others:
+
+| Method | Output | Use it for |
+| --- | --- | --- |
+| GitHub Actions, in `.github/workflows/build.yml` | Machine code for Linux x64, Windows x64 and macOS arm64, as downloadable artifacts | Releases |
+| `bun run build:linux`, `build:macos` or `build:windows` | Bundled JavaScript with bytecode, built from any system | Quick builds from one machine |
+
+Three things to know before you deploy:
+
+- Bun's ahead-of-time compiler is experimental. If a build misbehaves, add `--no-aot` to the `build` script.
+- Warnings about `pino` and `thread-stream` are expected. They concern log workers that this template does not use.
+- macOS blocks downloaded executables that are not signed. Follow Bun's [code signing guide](https://bun.com/docs/guides/runtime/codesign-macos-executable) before you distribute one.
+
+## Databases
+
+No database is connected by default. Import a module from `src/services/database` where you need it and set its variables:
+
+| Module | Export | Variables | Driver |
+| --- | --- | --- | --- |
+| `@services/database/redis` | `redis` | `REDIS_URL` | Built into Bun |
+| `@services/database/sql` | `sql` | `DATABASE_URL` | Built into Bun, for PostgreSQL, MySQL, MariaDB and SQLite |
+| `@services/database/mongodb` | `mongodb`, `client` | `MONGODB_URI`, `MONGODB_DB_NAME` | The `mongodb` package |
+
+```ts
+import { sql } from '@services/database/sql';
+
+const [ticket] = await sql`SELECT * FROM tickets WHERE id = ${ticketId}`;
+```
+
+Each module connects on first use and closes on shutdown. If its variable is missing, the file that imports it fails to load and the log names the variable. Delete the modules you do not want. For MongoDB, also run `bun remove mongodb`.
+
+## Configuration
+
+Variables come from the environment or from `.env` in the working directory. An empty value counts as unset.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DISCORD_TOKEN` | Required | The bot token from the Developer Portal |
+| `DISCORD_CLIENT_ID` | Required | The application ID that commands are registered for |
+| `DISCORD_DEVELOPMENT_GUILD_ID` | Required | The server that receives commands in the guild scope |
+| `NODE_ENV` | `development` | Selects the command scope and log output. In `production`, logs also go to `logs/app.log` and `logs/error.log` |
+| `LOG_LEVEL` | `debug`, or `info` in production | The lowest level to log: `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
+| `AUTO_REGISTER_COMMANDS` | `true`, or `false` in production | Whether commands are registered on startup |
+| `REDIS_URL` | Unset | The Redis server. Required by the Redis module |
+| `DATABASE_URL` | Unset | The SQL database. Required by the SQL module |
+| `MONGODB_URI` | Unset | The MongoDB server. Required by the MongoDB module |
+| `MONGODB_DB_NAME` | Unset | The MongoDB database. Required by the MongoDB module |
+
+## Project Structure
+
+```
+.
+├── .github/workflows/build.yml   # Checks, then builds an executable per system
+├── bunfig.toml                   # Lint rules and import order
+├── src
+│   ├── index.ts                  # Entry point for the bot and the command line
+│   ├── bot.ts                    # Startup and signal handlers
+│   ├── client.ts                 # Shared Discord client
+│   ├── cli                       # Command registration
+│   ├── events                    # Discord event listeners
+│   ├── guards                    # Checks that run before a command
+│   ├── handlers                  # Loaders
+│   ├── interactables             # Commands, buttons, menus and modals
+│   ├── jobs                      # Scheduled jobs
+│   ├── services/database         # Optional database modules
+│   ├── structures                # Classes you build handlers with
+│   ├── types                     # Type declarations
+│   └── utils                     # Logging, environment and replies
+├── tests                         # Tests for bun test
+└── tools/oxlint/anti-slop        # Lint rules against low-evidence TypeScript
+```
+
+## Development
+
+| Script | Purpose |
+| --- | --- |
+| `bun dev` | Runs the bot and restarts it when a file changes |
+| `bun start` | Runs the bot from source |
+| `bun run commands` | Runs the command line |
+| `bun run build` | Compiles an executable for this system |
+| `bun run build:linux`, `build:macos`, `build:windows` | Builds an executable for another system |
+| `bun test` | Runs the tests |
+| `bun run typecheck` | Type checks the project |
+| `bun run lint` | Lints the project, including the anti-slop rules |
+| `bun run format` | Formats the project and sorts imports |
+| `bun run format:check` | Reports files that need formatting |
+
+VS Code snippets in `.vscode` create commands, components, events, guards and jobs. Type a prefix such as `command`, `button` or `job` in a TypeScript file.
+
+## Contributing
+
+Report bugs and suggest changes in [GitHub issues](https://github.com/0neShot101/discord-bot-template/issues). For a pull request, run `bun run format`, `bun run lint`, `bun run typecheck` and `bun test` first. The same checks run in GitHub Actions.
 
 ## License
 
-This project uses a source-available license that permits free non-commercial use while requiring a commercial license for revenue-generating projects. See the [LICENSE](LICENSE) file for full terms.
-
-**In short:**
-- Personal projects, learning, open-source contributions: go for it, just keep attribution.
-- Making money with it (SaaS, paid bots, client work): reach out first.
-
----
-
-This template aims to get you past the boring setup phase quickly. Wire your own features into the provided structures, drop your credentials into `.env`, and start shipping.
+[Source-available](./LICENSE) &copy; Andrew. Free for non-commercial use with attribution. Commercial use needs a separate license.

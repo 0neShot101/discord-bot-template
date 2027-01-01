@@ -1,72 +1,52 @@
-import { MONGODB_DB_NAME, MONGODB_URI } from '@utils/environment';
+import { MongoClient } from 'mongodb';
+
 import { logger } from '@utils/logger';
-import { CommandStartedEvent, CommandSucceededEvent, MongoClient } from 'mongodb';
+import { requireVariable } from '@utils/requireVariable';
+import { onShutdown } from '@utils/shutdown';
+import { z } from '@utils/validation';
 
-const OPERATION_EMOJIS = {
-  'find': '🔍',
-  'insert': '📋',
-  'update': '✏️',
-  'delete': '🗑️',
-  'aggregate': '🔄',
-  'count': '🔢',
-  'drop': '💥',
-  'create': '🏗️',
-} as const;
+import type { CommandStartedEvent, CommandSucceededEvent } from 'mongodb';
 
-type OperationType = keyof typeof OPERATION_EMOJIS;
+const LOGGED_OPERATIONS = new Set(['find', 'insert', 'update', 'delete', 'aggregate', 'count', 'drop', 'create']);
 
-const hasNamespace = (reply: unknown): reply is { ns: string } =>
-  typeof reply === 'object' && reply !== null && 'ns' in reply && typeof reply.ns === 'string';
+const replySchema = z.object({
+  'n': z.number().optional(),
+  'cursor': z.object({ 'firstBatch': z.array(z.unknown()) }).optional(),
+});
 
-const hasDocCount = (reply: unknown): reply is { n: number } =>
-  typeof reply === 'object' && reply !== null && 'n' in reply && typeof reply.n === 'number';
-
-const hasCursor = (reply: unknown): reply is { cursor: { firstBatch: unknown[] } } =>
-  typeof reply === 'object' &&
-  reply !== null &&
-  'cursor' in reply &&
-  typeof reply.cursor === 'object' &&
-  reply.cursor !== null &&
-  'firstBatch' in reply.cursor &&
-  Array.isArray(reply.cursor.firstBatch);
-
-const isOperation = (name: string): name is OperationType => name in OPERATION_EMOJIS;
-
-const handleCommandStarted = (event: CommandStartedEvent) => {
-  if (isOperation(event.commandName) === false) return;
-
-  const emoji = OPERATION_EMOJIS[event.commandName];
-  const collection = event.command[event.commandName] || event.command['collection'] || 'unknown';
-  const filter = event.command['filter'] ? JSON.stringify(event.command['filter']) : 'none';
-
-  logger.debug(`🍃 MongoDB ${emoji} ${event.commandName} started | Collection: ${collection} | Filter: ${filter}`);
-};
-
-const handleCommandSucceeded = (event: CommandSucceededEvent) => {
-  if (isOperation(event.commandName) === false) return;
-
-  const emoji = OPERATION_EMOJIS[event.commandName];
-  const collection = hasNamespace(event.reply) ? event.reply.ns.split('.')[1] || 'unknown' : 'unknown';
-
-  let docs: number | string = 'unknown';
-  if (hasDocCount(event.reply) === true) docs = event.reply.n;
-  else if (hasCursor(event.reply) === true) docs = event.reply.cursor.firstBatch.length;
+const onStarted = ({ commandName, command, requestId }: CommandStartedEvent): void => {
+  if (LOGGED_OPERATIONS.has(commandName) === false) {
+    return;
+  }
 
   logger.debug(
-    `🍃 MongoDB ${emoji} ${event.commandName} completed in ${event.duration}ms | Collection: ${collection} | Docs: ${docs}`,
+    { requestId, 'collection': String(command[commandName]), 'filter': JSON.stringify(command['filter']) },
+    `🍃 MongoDB ${commandName} started`,
   );
 };
 
-const createClient = (): MongoClient | undefined => {
-  if (MONGODB_URI === undefined || MONGODB_DB_NAME === undefined) return undefined;
+const onSucceeded = ({ commandName, duration, reply, requestId }: CommandSucceededEvent): void => {
+  if (LOGGED_OPERATIONS.has(commandName) === false) {
+    return;
+  }
 
-  const mongoClient = new MongoClient(MONGODB_URI, { 'monitorCommands': true });
+  const { data } = replySchema.safeParse(reply);
+  const documentCount = data?.n ?? data?.cursor?.firstBatch.length;
 
-  mongoClient.on('commandStarted', handleCommandStarted);
-  mongoClient.on('commandSucceeded', handleCommandSucceeded);
-
-  return mongoClient;
+  logger.debug({ requestId, documentCount }, `🍃 MongoDB ${commandName} completed in ${duration}ms`);
 };
 
-export const client = createClient();
-export const mongodb = client !== undefined && MONGODB_DB_NAME !== undefined ? client.db(MONGODB_DB_NAME) : undefined;
+const shouldMonitor = logger.isLevelEnabled('debug');
+
+/** MongoDB client. Connects on the first query. */
+export const client = new MongoClient(requireVariable('MONGODB_URI'), { 'monitorCommands': shouldMonitor });
+
+/** Configured MongoDB database. */
+export const mongodb = client.db(requireVariable('MONGODB_DB_NAME'));
+
+if (shouldMonitor) {
+  client.on('commandStarted', onStarted);
+  client.on('commandSucceeded', onSucceeded);
+}
+
+onShutdown(() => client.close());

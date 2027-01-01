@@ -1,22 +1,15 @@
-import type { CommandGuard } from '@typings/guards';
+import type { GuardInput } from '@typings/guards';
 import type {
   ContextMenuCommandBuilder,
   MessageContextMenuCommandInteraction,
   UserContextMenuCommandInteraction,
 } from 'discord.js';
 
-export type ContextMenuInteraction<T extends ContextMenuCommandBuilder> =
-  ReturnType<T['setType']> extends { type: 2 }
-    ? UserContextMenuCommandInteraction
-    : MessageContextMenuCommandInteraction;
+/** Interaction sent by a user or message context menu. */
+export type ContextMenuInteraction = UserContextMenuCommandInteraction | MessageContextMenuCommandInteraction;
 
-export type ContextMenuEvents<T extends ContextMenuCommandBuilder> = {
-  run: (interaction: ContextMenuInteraction<T>) => void;
-  error: (error: Error, interaction: ContextMenuInteraction<T>) => void;
-  [key: string]: (...args: never[]) => void;
-};
-
+/** Options for a ContextMenuCommand. */
 export interface ContextMenuConfig {
   builder: (builder: ContextMenuCommandBuilder) => ContextMenuCommandBuilder;
-  guards?: CommandGuard | CommandGuard[];
+  guards?: GuardInput<ContextMenuInteraction>;
 }

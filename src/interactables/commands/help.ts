@@ -1,10 +1,48 @@
-import { client } from '@src/client';
-import { Command } from '@structures/Command';
 import { EmbedBuilder, MessageFlags } from 'discord.js';
 
+import { client } from '@src/client';
+import { Command } from '@structures/Command';
+import { replyPrivately } from '@utils/replies';
+
+const describeOptions = ({ data }: Command): string =>
+  data.options
+    .map(option => {
+      const json = option.toJSON();
+      const required = 'required' in json && json.required === true ? ' *(required)*' : '';
+
+      return `• **${json.name}**${required}: ${json.description}`;
+    })
+    .join('\n');
+
+const createDetails = (command: Command): EmbedBuilder => {
+  const { name, description, options } = command.data;
+  const embed = new EmbedBuilder().setTitle(`/${name}`).setDescription(description).setColor('Blurple');
+
+  if (options.length > 0) {
+    embed.addFields({ 'name': 'Options', 'value': describeOptions(command) });
+  }
+
+  return embed;
+};
+
+const createOverview = (): EmbedBuilder => {
+  const commands = [...client.commands.values()]
+    .filter(command => command instanceof Command)
+    .filter(({ data }) => data.name !== 'help')
+    .map(({ data }) => `**/${data.name}** - ${data.description}`);
+
+  return new EmbedBuilder()
+    .setTitle('Available Commands')
+    .setDescription('Use `/help <command>` for detailed information about a specific command.')
+    .setColor('Blurple')
+    .addFields({
+      'name': 'Commands',
+      'value': commands.length > 0 ? commands.join('\n') : '*No commands registered yet.*',
+    });
+};
+
 /**
- * Help command that auto-generates documentation from registered commands.
- * Shows all available commands or details about a specific command.
+ * Lists the available commands, or the options of one command.
  */
 export const HelpCommand = new Command({
   'builder': builder =>
@@ -15,54 +53,19 @@ export const HelpCommand = new Command({
         option.setName('command').setDescription('Get detailed help for a specific command').setRequired(false),
       ),
 }).run(async interaction => {
-  const commandName = interaction.options.getString('command');
-  const slashCommands = client.commands.filter((cmd): cmd is Command => cmd instanceof Command);
+  const name = interaction.options.getString('command');
 
-  if (commandName !== null) {
-    const command = slashCommands.get(commandName);
-
-    if (command === undefined) {
-      await interaction.reply({
-        'content': `❌ Command \`${commandName}\` not found.`,
-        'flags': MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
-    const embed = new EmbedBuilder()
-      .setTitle(`/${command.data.name}`)
-      .setDescription(command.data.description)
-      .setColor('Blurple');
-
-    const options = command.data.options;
-    if (options !== undefined && options.length > 0) {
-      const optionsList = options
-        .map(opt => {
-          const json = opt.toJSON();
-          const required = 'required' in json && json.required === true ? ' *(required)*' : '';
-          return `• **${json.name}**${required}: ${json.description}`;
-        })
-        .join('\n');
-
-      embed.addFields({ 'name': 'Options', 'value': optionsList });
-    }
-
-    await interaction.reply({ 'embeds': [embed], 'flags': MessageFlags.Ephemeral });
+  if (name === null) {
+    await interaction.reply({ 'embeds': [createOverview()], 'flags': MessageFlags.Ephemeral });
     return;
   }
 
-  const embed = new EmbedBuilder()
-    .setTitle('Available Commands')
-    .setDescription('Use `/help <command>` for detailed information about a specific command.')
-    .setColor('Blurple');
+  const command = client.commands.get(name);
 
-  const commandList = slashCommands
-    .filter(cmd => cmd.data.name !== 'help')
-    .map(cmd => `**/${cmd.data.name}** - ${cmd.data.description}`)
-    .join('\n');
+  if (command instanceof Command) {
+    await interaction.reply({ 'embeds': [createDetails(command)], 'flags': MessageFlags.Ephemeral });
+    return;
+  }
 
-  if (commandList.length > 0) embed.addFields({ 'name': 'Commands', 'value': commandList });
-  else embed.addFields({ 'name': 'Commands', 'value': '*No commands registered yet.*' });
-
-  await interaction.reply({ 'embeds': [embed], 'flags': MessageFlags.Ephemeral });
+  await replyPrivately(interaction, `❌ Command \`${name}\` not found.`);
 });

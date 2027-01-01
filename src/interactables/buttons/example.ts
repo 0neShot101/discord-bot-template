@@ -1,37 +1,28 @@
 import { Interaction } from '@structures/Interaction';
-import { MessageFlags } from 'discord.js';
+import { replyPrivately } from '@utils/replies';
+
+const CONFIRM_PATTERN = /^confirm_(.+)$/;
 
 /**
- * Example button handler demonstrating:
- * - String matching for customId
- * - Button interaction response
+ * Example button handler that matches an exact custom ID.
  *
- * Usage: Create a button with customId 'example_button'
- * @see src/structures/Interaction.ts for interaction structure
+ * Usage: create a button with customId 'example_button'.
+ * @see src/structures/Interaction.ts
  */
 export const ExampleButton = new Interaction({
   'type': 'button',
   'customId': 'example_button',
-}).run(async interaction => {
-  await interaction.reply({
-    'content': 'Button clicked!',
-    'flags': MessageFlags.Ephemeral,
-  });
-});
+}).run(interaction => replyPrivately(interaction, 'Button clicked!'));
 
 /**
- * Example using regex matching for dynamic customIds
- * Matches: confirm_123, confirm_abc, confirm_user_456, etc.
+ * Example button handler that matches dynamic custom IDs with a pattern,
+ * such as confirm_123 or confirm_user_456.
  */
 export const ConfirmButton = new Interaction({
   'type': 'button',
-  'customId': /^confirm_(.+)$/,
+  'customId': CONFIRM_PATTERN,
 }).run(async interaction => {
-  const match = interaction.customId.match(/^confirm_(.+)$/);
-  const id = match?.[1] ?? 'unknown';
+  const id = CONFIRM_PATTERN.exec(interaction.customId)?.[1] ?? 'unknown';
 
-  await interaction.reply({
-    'content': `Confirmed action for: ${id}`,
-    'flags': MessageFlags.Ephemeral,
-  });
+  await replyPrivately(interaction, `Confirmed action for: ${id}`);
 });

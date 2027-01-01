@@ -1,55 +1,51 @@
-import type { SubcommandConfig } from '@typings/commands';
-import type { CommandGuard } from '@typings/guards';
+import { passesGuards, toGuards } from '@utils/guards';
+
+import type { Subcommand, SubcommandConfig, SubcommandGroup, SubcommandMap, SubcommandTree } from '@typings/commands';
 import type { ChatInputCommandInteraction } from 'discord.js';
 
-export interface ParsedSubcommandConfig {
-  handler: (interaction: ChatInputCommandInteraction) => unknown;
-  guards: CommandGuard[];
-}
+const isSubcommand = (config: SubcommandConfig | SubcommandGroup): config is SubcommandConfig =>
+  config.handler instanceof Function;
 
-type SubcommandMap = Map<string, ParsedSubcommandConfig | Map<string, ParsedSubcommandConfig>>;
+const toSubcommand = ({ handler, guards }: SubcommandConfig): Subcommand => ({ handler, 'guards': toGuards(guards) });
 
-const normalize = (g?: CommandGuard | CommandGuard[]) => (Array.isArray(g) ? g : g ? [g] : []);
-
-export const parseSubcommands = (
-  subcommands?: Record<string, SubcommandConfig | Record<string, SubcommandConfig>>,
-): SubcommandMap => {
-  const map = new Map();
-  if (subcommands === undefined) return map;
-
-  for (const [key, config] of Object.entries(subcommands)) {
-    if ('handler' in config && typeof config.handler === 'function') {
-      const subConfig = config as SubcommandConfig;
-      map.set(key, { 'handler': subConfig.handler, 'guards': normalize(subConfig.guards) });
-      continue;
-    }
-    const group = new Map();
-    for (const [subKey, subConfig] of Object.entries(config as Record<string, SubcommandConfig>))
-      group.set(subKey, { 'handler': subConfig.handler, 'guards': normalize(subConfig.guards) });
-
-    map.set(key, group);
+const toEntries = (name: string, config: SubcommandConfig | SubcommandGroup): [string, Subcommand][] => {
+  if (isSubcommand(config)) {
+    return [[name, toSubcommand(config)]];
   }
-  return map;
+
+  return Object.entries(config).map(([child, childConfig]) => [`${name}/${child}`, toSubcommand(childConfig)]);
 };
 
-export const executeGuards = async (guards: CommandGuard[], i: ChatInputCommandInteraction) => {
-  for (const guard of guards) {
-    const fn = typeof guard === 'function' ? guard : guard.execute?.bind(guard);
-    if (fn && (await fn(i)).success === false) return false;
+/**
+ * Flattens subcommands and groups into one lookup table.
+ * @param tree - The subcommands option of a command.
+ */
+export const parseSubcommands = (tree: SubcommandTree = {}): SubcommandMap =>
+  new Map(Object.entries(tree).flatMap(([name, config]) => toEntries(name, config)));
+
+/**
+ * Runs the subcommand an interaction names, if one is registered.
+ * @returns Whether the interaction was handled, including when a guard denied it.
+ */
+export const routeSubcommand = async (
+  interaction: ChatInputCommandInteraction,
+  subcommands: SubcommandMap,
+): Promise<boolean> => {
+  if (subcommands.size === 0) {
+    return false;
   }
-  return true;
-};
 
-export const routeSubcommand = async (i: ChatInputCommandInteraction, map: SubcommandMap): Promise<boolean> => {
-  const [group, name] = [i.options.getSubcommandGroup(false), i.options.getSubcommand(false)];
-  if (name === null) return false;
+  const group = interaction.options.getSubcommandGroup(false);
+  const name = interaction.options.getSubcommand(false);
+  const subcommand = subcommands.get(group === null ? `${name}` : `${group}/${name}`);
 
-  const root = map.get(group ?? name);
-  const config = group && root instanceof Map ? root.get(name) : !group && !(root instanceof Map) ? root : undefined;
+  if (subcommand === undefined) {
+    return false;
+  }
 
-  if (config === undefined) return false;
-  if ((await executeGuards(config.guards, i)) === false) return true;
+  if (await passesGuards(subcommand.guards, interaction)) {
+    await subcommand.handler(interaction);
+  }
 
-  await config.handler(i);
   return true;
 };
